@@ -1694,10 +1694,16 @@ document.addEventListener('DOMContentLoaded', () => {
       agreementFields.forEach(key => data[key] = ag(key)?.value?.trim() || '');
       const liveContent = agreementSheet?.querySelector('.agreement-print-content');
       data.custom_html = agreementSheet?.dataset.userEdited === 'true' && agreementSheet ? agreementSheet.innerHTML : '';
+      data.design_snapshot = {...activeAgreementDesign};
       data.template_version = 2;
       return data;
     }
     function fillAgreementForm(data = {}) {
+      if(data.design_snapshot) {
+        activeAgreementDesign={...DEFAULT_AGREEMENT_DESIGN,...data.design_snapshot};
+        const matching=agreementDesignTemplates.find(row=>JSON.stringify(row.design||{})===JSON.stringify(data.design_snapshot));
+        activeAgreementDesignId=matching?.id || null;
+      }
       agreementFields.forEach(key => { if (ag(key)) ag(key).value = data[key] || ''; });
       document.getElementById('agreement-id').value = currentAgreementId || '';
       renderAgreementSheet(data);
@@ -1844,7 +1850,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       paginateServiceAgreement();
       syncAgreementCompanyNames();
-      applyAgreementDesign();
+      if(data.design_snapshot || !data.custom_html) applyAgreementDesign();
     }
     function paginateServiceAgreement() {
       if (!agreementSheet) return;
