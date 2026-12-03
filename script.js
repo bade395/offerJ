@@ -1694,7 +1694,7 @@ document.addEventListener('DOMContentLoaded', () => {
       agreementFields.forEach(key => data[key] = ag(key)?.value?.trim() || '');
       const liveContent = agreementSheet?.querySelector('.agreement-print-content');
       data.custom_html = agreementSheet?.dataset.userEdited === 'true' && agreementSheet ? agreementSheet.innerHTML : '';
-      data.design_snapshot = {...activeAgreementDesign};
+      if(agreementSheet?.dataset.legacyDesign !== 'true') data.design_snapshot = {...activeAgreementDesign};
       data.template_version = 2;
       return data;
     }
@@ -1850,6 +1850,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       paginateServiceAgreement();
       syncAgreementCompanyNames();
+      agreementSheet.dataset.legacyDesign = (!data.design_snapshot && data.custom_html) ? 'true' : 'false';
       if(data.design_snapshot || !data.custom_html) applyAgreementDesign();
     }
     function paginateServiceAgreement() {
@@ -1948,6 +1949,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     function applyAgreementDesign() {
       if (!agreementSheet) return;
+      agreementSheet.dataset.legacyDesign='false';
       const design={...DEFAULT_AGREEMENT_DESIGN,...activeAgreementDesign};
       agreementSheet.querySelectorAll('.agreement-live-page').forEach(page=>{
         if(design.background_url) {
