@@ -1501,3 +1501,35 @@ body.agreement-mode #agreement-workspace {
   .agreement-live-page.a4-page { break-after:auto !important; page-break-after:auto !important; }
   .agreement-live-page .agreement-print-content { top:42mm !important; bottom:17mm !important; }
 }
+
+
+/* Agreement design editor and named template library */
+.btn-design { background:#334155; color:#fff; }
+.agreement-design-panel { max-width:1200px; margin:0 auto 16px; padding:18px; background:#fff; border:1px solid #dbe3ed; border-radius:13px; box-shadow:0 5px 20px rgba(15,23,42,.07); }
+.agreement-design-panel[hidden] { display:none !important; }
+.agreement-design-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:14px; }
+.agreement-design-head h3 { margin:0 0 5px; color:#1e293b; }
+.agreement-design-head p,.agreement-design-status { margin:0; color:#64748b; font-size:13px; }
+.agreement-design-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.agreement-design-panel label { display:flex; flex-direction:column; gap:5px; color:#334155; font-size:13px; font-weight:700; }
+.agreement-design-panel input,.agreement-design-panel select { width:100%; min-width:0; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:8px; padding:10px; background:#fff; color:#0f172a; font:inherit; }
+.agreement-design-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.agreement-design-library { margin-top:16px; padding-top:14px; border-top:1px solid #e2e8f0; display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.agreement-design-library .agreement-design-actions,.agreement-design-library .agreement-design-status { grid-column:1/-1; }
+.agreement-design-status.is-error { color:#b91c1c; }
+.agreement-live-page .company-logo img { cursor:pointer; }
+.agreement-live-page .company-title,.agreement-live-page .company-sub,.agreement-live-page .footer-content span:not(.footer-sep) { cursor:pointer; }
+.agreement-live-page .company-logo img:hover { outline:2px dashed rgba(178,138,32,.75); outline-offset:3px; }
+.agreement-live-page .company-title:hover,.agreement-live-page .company-sub:hover,.agreement-live-page .footer-content span:not(.footer-sep):hover { background:rgba(250,204,21,.13); outline:1px dashed rgba(178,138,32,.55); }
+@media(max-width:760px) {
+ .agreement-design-grid { grid-template-columns:1fr 1fr; }
+ .agreement-design-library { grid-template-columns:1fr; }
+ .agreement-design-library .agreement-design-actions,.agreement-design-library .agreement-design-status { grid-column:1; }
+}
+@media(max-width:520px) {
+ .agreement-design-grid { grid-template-columns:1fr; }
+ .agreement-design-head { flex-direction:column; }
+}
+@media print {
+ .agreement-design-panel { display:none !important; }
+}
