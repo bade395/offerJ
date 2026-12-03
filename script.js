@@ -1702,6 +1702,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     function newAgreement() {
       if (!isManager) return;
+      const defaultDesign=agreementDesignTemplates.find(row=>row.is_default) || agreementDesignTemplates.find(row=>row.is_system);
+      if(defaultDesign) { activeAgreementDesignId=defaultDesign.id; activeAgreementDesign={...DEFAULT_AGREEMENT_DESIGN,...(defaultDesign.design||{})}; }
       currentAgreementId = null;
       agreementForm.reset();
       document.getElementById('agreement-id').value = '';
