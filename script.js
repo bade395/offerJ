@@ -1019,6 +1019,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const SIDE = Math.round(14 * PAGE_W / 210);
         const CONTENT_H = PAGE_H - TOP - BOTTOM;
         const scale = Math.min(2, Math.max(1.5, window.devicePixelRatio || 1));
+        const pdfBackgroundUrl = String(activeAgreementDesign?.background_url || '').replace(/['\"]/g,'');
+        const pdfBackgroundCss = pdfBackgroundUrl ? "url('" + pdfBackgroundUrl + "')" : 'none';
 
         if (document.fonts) {
             await Promise.all([
@@ -1034,7 +1036,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const style = document.createElement('style');
         style.textContent = `
           #agreement-pdf-export-stage, #agreement-pdf-export-stage * { box-sizing:border-box !important; }
-          #agreement-pdf-export-stage .agreement-pdf-page { position:relative !important; width:${PAGE_W}px !important; height:${PAGE_H}px !important; min-height:${PAGE_H}px !important; max-height:${PAGE_H}px !important; overflow:hidden !important; margin:0 !important; padding:0 !important; background:#fff url('https://i.postimg.cc/Bbs40NJc/alkhlfyt.jpg') center center / 100% 100% no-repeat !important; }
+          #agreement-pdf-export-stage .agreement-pdf-page { position:relative !important; width:${PAGE_W}px !important; height:${PAGE_H}px !important; min-height:${PAGE_H}px !important; max-height:${PAGE_H}px !important; overflow:hidden !important; margin:0 !important; padding:0 !important; background:#fff ${pdfBackgroundCss} center center / 100% 100% no-repeat !important; }
           #agreement-pdf-export-stage .agreement-pdf-header { position:absolute !important; top:19px !important; left:${SIDE}px !important; right:${SIDE}px !important; height:98px !important; overflow:hidden !important; }
           #agreement-pdf-export-stage .agreement-pdf-footer { position:absolute !important; left:${SIDE}px !important; right:${SIDE}px !important; bottom:18px !important; margin:0 !important; }
           #agreement-pdf-export-stage .agreement-pdf-content { position:absolute !important; top:${TOP}px !important; left:${SIDE}px !important; right:${SIDE}px !important; width:auto !important; height:${CONTENT_H}px !important; max-height:${CONTENT_H}px !important; overflow:hidden !important; margin:0 !important; padding:0 !important; font-family:Tajawal,Arial,sans-serif !important; font-size:10pt !important; line-height:1.42 !important; color:#1f2937 !important; }
@@ -1952,7 +1954,7 @@ document.addEventListener('DOMContentLoaded', () => {
           page.style.setProperty('background-color','#ffffff','important');
         }
         const logo=page.querySelector('.company-logo img');
-        if(logo && design.logo_url) logo.src=design.logo_url;
+        if(logo && design.logo_url) { logo.crossOrigin='anonymous'; logo.src=design.logo_url; }
         const title=page.querySelector('.company-title');
         if(title) title.textContent=design.company_name || '';
         const subs=page.querySelectorAll('.company-sub');
@@ -2193,7 +2195,8 @@ document.addEventListener('DOMContentLoaded', () => {
         focusDesignField(['address','email','phones'][spans.indexOf(footerText)]); return;
       }
       const page=event.target.closest('.agreement-live-page');
-      if(page && !event.target.closest('.agreement-print-content,.doc-header-fixed,.doc-footer-fixed')) {
+      const blankContent=event.target.classList?.contains('agreement-print-content');
+      if(page && (blankContent || !event.target.closest('.agreement-print-content,.doc-header-fixed,.doc-footer-fixed'))) {
         document.getElementById('design-background-file')?.click();
       }
     });
