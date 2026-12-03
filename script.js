@@ -2026,19 +2026,48 @@ document.addEventListener('DOMContentLoaded', () => {
       const nameInput=document.getElementById('agreement-design-name');
       const name=(nameInput?.value||'').trim();
       if(!name) { alert('اكتب اسمًا للتصميم قبل الحفظ.'); nameInput?.focus(); return; }
+
+      const current=agreementDesignTemplates.find(row=>row.id===activeAgreementDesignId);
+      const sameName=agreementDesignTemplates.find(row=>row.name===name);
+      let target=null;
+
+      // Names are unique. If the requested name already exists, offer a safe overwrite.
+      if(sameName) {
+        if(sameName.is_system) {
+          alert('هذا اسم التصميم الأساسي المحمي. اختر اسمًا آخر حتى لا يتم استبدال التصميم الأصلي.');
+          nameInput?.focus();
+          return;
+        }
+        if(!confirm('يوجد تصميم محفوظ باسم "'+name+'". هل تريد استبداله بالتصميم الحالي؟')) {
+          designStatus('لم يتم الحفظ. اختر اسمًا آخر أو أكد الاستبدال.');
+          return;
+        }
+        target=sameName;
+      } else if(!asNew && current && !current.is_system) {
+        target=current;
+      }
+
       const payload={name,design:{...activeAgreementDesign},updated_at:new Date().toISOString()};
       let result;
-      const existing=agreementDesignTemplates.find(row=>row.id===activeAgreementDesignId);
-      if(!asNew && existing && !existing.is_system) {
-        result=await supabaseClient.from('agreement_design_templates').update(payload).eq('id',existing.id).select().single();
+      if(target) {
+        result=await supabaseClient.from('agreement_design_templates').update(payload).eq('id',target.id).select().single();
       } else {
         result=await supabaseClient.from('agreement_design_templates').insert({...payload,created_by:managerUser.id,is_default:false,is_system:false}).select().single();
       }
-      if(result.error) { designStatus('تعذر حفظ التصميم: '+result.error.message,true); alert('تعذر حفظ التصميم: '+result.error.message); return; }
+
+      if(result.error) {
+        const duplicate=result.error.code==='23505' || /duplicate key|unique constraint/i.test(result.error.message||'');
+        const message=duplicate
+          ? 'يوجد تصميم آخر بهذا الاسم. حدّث قائمة التصميمات واختر اسمًا مختلفًا أو استبدل التصميم الموجود.'
+          : result.error.message;
+        designStatus('تعذر حفظ التصميم: '+message,true);
+        alert('تعذر حفظ التصميم: '+message);
+        return;
+      }
       activeAgreementDesignId=result.data.id;
       await loadAgreementDesignTemplates();
       applySelectedAgreementDesign();
-      designStatus('تم حفظ التصميم باسم: '+result.data.name);
+      designStatus((target?'تم تحديث التصميم المحفوظ: ':'تم حفظ تصميم جديد باسم: ')+result.data.name);
     }
     async function setAgreementDesignDefault() {
       if(!isManager || !activeAgreementDesignId) return;
