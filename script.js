@@ -1840,6 +1840,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       paginateServiceAgreement();
       syncAgreementCompanyNames();
+      applyAgreementDesign();
     }
     function paginateServiceAgreement() {
       if (!agreementSheet) return;
@@ -1900,6 +1901,167 @@ document.addEventListener('DOMContentLoaded', () => {
         if (formField) formField.value = value;
       }
     }
+
+    // Agreement design library: named, cloud-persisted templates.
+    const DEFAULT_AGREEMENT_DESIGN = {
+      background_url: 'https://i.postimg.cc/Bbs40NJc/alkhlfyt.jpg',
+      logo_url: 'https://i.postimg.cc/Pfm5Rvd0/logo.png',
+      company_name: 'النسر الثاقب',
+      cr_number: '7054465872',
+      vat_number: '314823033100003',
+      address: 'العنوان : - الرياض – جدة',
+      email: 'info@nisr.sa',
+      phones: '0501767213 - 0510484749'
+    };
+    let agreementDesignTemplates = [];
+    let activeAgreementDesignId = null;
+    let activeAgreementDesign = {...DEFAULT_AGREEMENT_DESIGN};
+    const designFieldIds = {
+      company_name:'design-company-name', cr_number:'design-cr-number',
+      vat_number:'design-vat-number', address:'design-address',
+      email:'design-email', phones:'design-phones'
+    };
+    function designStatus(message, isError=false) {
+      const el = document.getElementById('agreement-design-status');
+      if (el) { el.textContent = message; el.classList.toggle('is-error',isError); }
+    }
+    function syncAgreementDesignEditor() {
+      Object.entries(designFieldIds).forEach(([key,id]) => {
+        const input=document.getElementById(id);
+        if(input && document.activeElement!==input) input.value=activeAgreementDesign[key] || '';
+      });
+      const name=document.getElementById('agreement-design-name');
+      const selected=agreementDesignTemplates.find(row=>row.id===activeAgreementDesignId);
+      if(name && selected && document.activeElement!==name) name.value=selected.name;
+      const select=document.getElementById('agreement-design-select');
+      if(select) select.value=activeAgreementDesignId || '';
+    }
+    function applyAgreementDesign() {
+      if (!agreementSheet) return;
+      const design={...DEFAULT_AGREEMENT_DESIGN,...activeAgreementDesign};
+      agreementSheet.querySelectorAll('.agreement-live-page').forEach(page=>{
+        if(design.background_url) {
+          page.style.setProperty('background-image','url("' + String(design.background_url).replace(/["\\]/g,'') + '")','important');
+          page.style.setProperty('background-size','100% 100%','important');
+          page.style.setProperty('background-position','center center','important');
+          page.style.setProperty('background-repeat','no-repeat','important');
+        } else {
+          page.style.setProperty('background-image','none','important');
+          page.style.setProperty('background-color','#ffffff','important');
+        }
+        const logo=page.querySelector('.company-logo img');
+        if(logo && design.logo_url) logo.src=design.logo_url;
+        const title=page.querySelector('.company-title');
+        if(title) title.textContent=design.company_name || '';
+        const subs=page.querySelectorAll('.company-sub');
+        if(subs[0]) subs[0].textContent='السجل التجاري ' + (design.cr_number || '');
+        if(subs[1]) subs[1].textContent='الرقم الضريبي ' + (design.vat_number || '');
+        const footer=page.querySelector('.footer-content');
+        if(footer) {
+          const spans=footer.querySelectorAll('span:not(.footer-sep)');
+          if(spans[0]) spans[0].textContent=design.address || '';
+          if(spans[1]) spans[1].textContent=design.email || '';
+          if(spans[2]) spans[2].textContent=design.phones || '';
+        }
+      });
+      syncAgreementDesignEditor();
+    }
+    async function loadAgreementDesignTemplates() {
+      if(!isManager || !supabaseClient) return;
+      const {data,error}=await supabaseClient.from('agreement_design_templates').select('*').order('created_at',{ascending:true});
+      if(error) { designStatus('تعذر تحميل مكتبة التصميمات: '+error.message,true); return; }
+      agreementDesignTemplates=data || [];
+      let preferred=agreementDesignTemplates.find(row=>row.is_default) || agreementDesignTemplates.find(row=>row.is_system);
+      if(!activeAgreementDesignId && preferred) {
+        activeAgreementDesignId=preferred.id;
+        activeAgreementDesign={...DEFAULT_AGREEMENT_DESIGN,...(preferred.design||{})};
+      } else {
+        const current=agreementDesignTemplates.find(row=>row.id===activeAgreementDesignId);
+        if(current) activeAgreementDesign={...DEFAULT_AGREEMENT_DESIGN,...(current.design||{})};
+      }
+      const select=document.getElementById('agreement-design-select');
+      if(select) {
+        select.innerHTML=agreementDesignTemplates.map(row=>'<option value="'+agEsc(row.id)+'">'+agEsc(row.name)+(row.is_default?' — افتراضي':'')+(row.is_system?' — أساسي':'')+'</option>').join('');
+        if(!agreementDesignTemplates.length) select.innerHTML='<option value="">لا توجد تصميمات محفوظة</option>';
+      }
+      applyAgreementDesign();
+      designStatus('تم تحميل '+agreementDesignTemplates.length+' تصميمات من المكتبة السحابية.');
+    }
+    function applySelectedAgreementDesign() {
+      const row=agreementDesignTemplates.find(item=>item.id===activeAgreementDesignId);
+      if(!row) return;
+      activeAgreementDesign={...DEFAULT_AGREEMENT_DESIGN,...(row.design||{})};
+      applyAgreementDesign();
+      designStatus('تم تطبيق التصميم: '+row.name);
+    }
+    async function uploadAgreementDesignAsset(file, field) {
+      if(!isManager || !file) return;
+      const allowed=['image/png','image/jpeg','image/webp','image/svg+xml'];
+      if(!allowed.includes(file.type)) { alert('نوع الملف غير مدعوم. استخدم PNG أو JPG أو WEBP أو SVG.'); return; }
+      if(file.size>10*1024*1024) { alert('حجم الصورة يجب ألا يتجاوز 10 ميجابايت.'); return; }
+      const ext=({ 'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/svg+xml':'svg' })[file.type];
+      const path='agreements/'+field+'-'+(crypto.randomUUID?crypto.randomUUID():Date.now())+'.'+ext;
+      designStatus('جاري رفع الصورة إلى التخزين السحابي...');
+      const {error}=await supabaseClient.storage.from('agreement-design-assets').upload(path,file,{contentType:file.type,upsert:false,cacheControl:'31536000'});
+      if(error) { designStatus('تعذر رفع الصورة: '+error.message,true); return; }
+      const {data}=supabaseClient.storage.from('agreement-design-assets').getPublicUrl(path);
+      activeAgreementDesign[field]=data.publicUrl;
+      applyAgreementDesign();
+      designStatus('تم رفع الصورة وتطبيقها. احفظ التصميم باسم للاحتفاظ به في المكتبة.');
+    }
+    async function saveAgreementDesign(asNew=false) {
+      if(!isManager || !supabaseClient) return;
+      const nameInput=document.getElementById('agreement-design-name');
+      const name=(nameInput?.value||'').trim();
+      if(!name) { alert('اكتب اسمًا للتصميم قبل الحفظ.'); nameInput?.focus(); return; }
+      const payload={name,design:{...activeAgreementDesign},updated_at:new Date().toISOString()};
+      let result;
+      const existing=agreementDesignTemplates.find(row=>row.id===activeAgreementDesignId);
+      if(!asNew && existing && !existing.is_system) {
+        result=await supabaseClient.from('agreement_design_templates').update(payload).eq('id',existing.id).select().single();
+      } else {
+        result=await supabaseClient.from('agreement_design_templates').insert({...payload,created_by:managerUser.id,is_default:false,is_system:false}).select().single();
+      }
+      if(result.error) { designStatus('تعذر حفظ التصميم: '+result.error.message,true); alert('تعذر حفظ التصميم: '+result.error.message); return; }
+      activeAgreementDesignId=result.data.id;
+      await loadAgreementDesignTemplates();
+      applySelectedAgreementDesign();
+      designStatus('تم حفظ التصميم باسم: '+result.data.name);
+    }
+    async function setAgreementDesignDefault() {
+      if(!isManager || !activeAgreementDesignId) return;
+      const {error:clearError}=await supabaseClient.from('agreement_design_templates').update({is_default:false}).eq('is_default',true);
+      if(clearError) { designStatus('تعذر تحديث التصميم الافتراضي: '+clearError.message,true); return; }
+      const {error}=await supabaseClient.from('agreement_design_templates').update({is_default:true}).eq('id',activeAgreementDesignId);
+      if(error) { designStatus('تعذر تعيين التصميم الافتراضي: '+error.message,true); return; }
+      await loadAgreementDesignTemplates();
+      designStatus('تم تعيين هذا التصميم كافتراضي للاتفاقيات الجديدة.');
+    }
+    async function deleteAgreementDesign() {
+      const row=agreementDesignTemplates.find(item=>item.id===activeAgreementDesignId);
+      if(!isManager || !row || row.is_system) { alert('لا يمكن حذف التصميم الأساسي الأصلي.'); return; }
+      if(row.is_default) { alert('عيّن تصميمًا آخر كافتراضي أولاً، ثم احذف هذا التصميم.'); return; }
+      if(!confirm('هل تريد حذف التصميم "'+row.name+'" نهائيًا؟')) return;
+      const {error}=await supabaseClient.from('agreement_design_templates').delete().eq('id',row.id);
+      if(error) { designStatus('تعذر حذف التصميم: '+error.message,true); return; }
+      activeAgreementDesignId=null;
+      activeAgreementDesign={...DEFAULT_AGREEMENT_DESIGN};
+      await loadAgreementDesignTemplates();
+      designStatus('تم حذف التصميم واستعادة التصميم الأساسي للمعاينة.');
+    }
+    function restoreOriginalAgreementDesign() {
+      const original=agreementDesignTemplates.find(row=>row.is_system);
+      if(!original) { activeAgreementDesign={...DEFAULT_AGREEMENT_DESIGN}; activeAgreementDesignId=null; }
+      else { activeAgreementDesignId=original.id; activeAgreementDesign={...DEFAULT_AGREEMENT_DESIGN,...(original.design||{})}; }
+      applyAgreementDesign();
+      designStatus('تمت استعادة التصميم الأساسي الأصلي للمعاينة. احفظ كنسخة جديدة إذا أردت الاحتفاظ بتعديلات أخرى.');
+    }
+    function focusDesignField(key) {
+      const id=designFieldIds[key];
+      const input=id && document.getElementById(id);
+      if(input) { document.getElementById('agreement-design-panel').hidden=false; input.focus(); input.select?.(); }
+    }
+
     async function loadAgreements() {
       if (!isManager || !supabaseClient) return;
       agreementStatus.textContent = 'جاري تحميل الاتفاقيات...';
@@ -1954,6 +2116,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (btnOpenAgreements) btnOpenAgreements.textContent = '📑 اتفاقيات الالتزام';
       newAgreement();
       loadAgreements();
+      loadAgreementDesignTemplates();
       window.scrollTo({top:0,behavior:'smooth'});
     }
     function showQuotes() {
@@ -1981,6 +2144,62 @@ document.addEventListener('DOMContentLoaded', () => {
       if (editable) syncAgreementCompanyNames(editable.dataset.agField, editable.textContent.trim());
       agreementSheet.dataset.userEdited = 'true';
     });
+
+    document.getElementById('btn-agreement-design-toggle')?.addEventListener('click',()=>{
+      const panel=document.getElementById('agreement-design-panel');
+      panel.hidden=!panel.hidden;
+      if(!panel.hidden) { syncAgreementDesignEditor(); applyAgreementDesign(); }
+    });
+    document.getElementById('btn-agreement-design-close')?.addEventListener('click',()=>{document.getElementById('agreement-design-panel').hidden=true;});
+    document.getElementById('agreement-design-select')?.addEventListener('change',event=>{
+      activeAgreementDesignId=event.target.value || null;
+      applySelectedAgreementDesign();
+    });
+    document.getElementById('btn-design-apply')?.addEventListener('click',applySelectedAgreementDesign);
+    document.getElementById('btn-design-save-as')?.addEventListener('click',()=>saveAgreementDesign(true));
+    document.getElementById('btn-design-save')?.addEventListener('click',()=>saveAgreementDesign(false));
+    document.getElementById('btn-design-default')?.addEventListener('click',setAgreementDesignDefault);
+    document.getElementById('btn-design-delete')?.addEventListener('click',deleteAgreementDesign);
+    document.getElementById('btn-design-restore')?.addEventListener('click',restoreOriginalAgreementDesign);
+    document.getElementById('btn-design-reset-images')?.addEventListener('click',()=>{
+      activeAgreementDesign.background_url=DEFAULT_AGREEMENT_DESIGN.background_url;
+      activeAgreementDesign.logo_url=DEFAULT_AGREEMENT_DESIGN.logo_url;
+      applyAgreementDesign();
+      designStatus('تمت استعادة الخلفية والشعار الأصليين.');
+    });
+    document.getElementById('btn-design-background')?.addEventListener('click',()=>document.getElementById('design-background-file')?.click());
+    document.getElementById('btn-design-logo')?.addEventListener('click',()=>document.getElementById('design-logo-file')?.click());
+    document.getElementById('design-background-file')?.addEventListener('change',event=>uploadAgreementDesignAsset(event.target.files?.[0],'background_url'));
+    document.getElementById('design-logo-file')?.addEventListener('change',event=>uploadAgreementDesignAsset(event.target.files?.[0],'logo_url'));
+    document.getElementById('agreement-design-panel')?.addEventListener('input',event=>{
+      const field=event.target.dataset.designField;
+      if(field) { activeAgreementDesign[field]=event.target.value; applyAgreementDesign(); }
+    });
+    agreementSheet?.addEventListener('click',event=>{
+      const logo=event.target.closest('.company-logo img');
+      if(logo) { event.preventDefault(); document.getElementById('design-logo-file')?.click(); return; }
+      const title=event.target.closest('.company-title');
+      if(title) { event.preventDefault(); focusDesignField('company_name'); return; }
+      const sub=event.target.closest('.company-sub');
+      if(sub) {
+        const subs=Array.from(sub.parentElement.querySelectorAll('.company-sub'));
+        focusDesignField(subs.indexOf(sub)===0?'cr_number':'vat_number'); return;
+      }
+      const footerText=event.target.closest('.footer-content span:not(.footer-sep)');
+      if(footerText) {
+        const spans=Array.from(footerText.parentElement.querySelectorAll('span:not(.footer-sep)'));
+        focusDesignField(['address','email','phones'][spans.indexOf(footerText)]); return;
+      }
+      const page=event.target.closest('.agreement-live-page');
+      if(page && !event.target.closest('.agreement-print-content,.doc-header-fixed,.doc-footer-fixed')) {
+        document.getElementById('design-background-file')?.click();
+      }
+    });
+    document.getElementById('btn-agreement-new')?.addEventListener('click',()=>{
+      if(!agreementDesignTemplates.length) loadAgreementDesignTemplates();
+      applyAgreementDesign();
+    });
+
 
     function renumberAgreementClauses() {
       agreementSheet?.querySelectorAll('.agreement-print-content .agreement-clause').forEach((clause,index) => {
